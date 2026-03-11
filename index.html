@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hotel & Restaurant Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <style>
+      :root{ --brand:#ffc107; }
+      body{ background:#f6f7fb; }
+      .hero{
+        background:
+          radial-gradient(1200px 600px at 20% 10%, rgba(255,193,7,0.28), rgba(0,0,0,0) 60%),
+          linear-gradient(135deg, #0b0f1a, #111827);
+      }
+      .hero-card{ border-radius: 18px; overflow:hidden; border: 1px solid rgba(255,255,255,0.12); }
+      .hero-img{ height: 220px; background-size: cover; background-position: center; }
+      .card-hover{ transition: transform .15s ease, box-shadow .15s ease; }
+      .card-hover:hover{ transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0,0,0,.08); }
+      .qr{ width:240px; height:240px; border-radius:12px; border:1px solid rgba(0,0,0,.08); background:#fff; display:grid; place-items:center; }
+      .badge-count{ min-width: 28px; }
+      .nav-link.active{ font-weight:600; }
+      @media print{
+        nav, footer, .no-print, .modal, .modal-backdrop { display:none !important; }
+        body{ background:#fff; }
+        .printable{ border:1px solid #ddd !important; box-shadow:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="#/home">
+          <span class="d-inline-flex align-items-center justify-content-center rounded-3" style="width:28px;height:28px;background:var(--brand);color:#111;font-weight:800;">H</span>
+          <span>Hotel & Restaurant</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+        <div id="nav" class="collapse navbar-collapse">
+          <ul class="navbar-nav ms-auto align-items-lg-center">
+            <li class="nav-item"><a class="nav-link" data-route="home" href="#/home">Home</a></li>
+            <li class="nav-item"><a class="nav-link" data-route="rooms" href="#/rooms">Rooms</a></li>
+            <li class="nav-item"><a class="nav-link" data-route="menu" href="#/menu">Restaurant Menu</a></li>
+            <li class="nav-item"><a class="nav-link" data-route="book" href="#/book">Book Room</a></li>
+            <li class="nav-item"><a class="nav-link" data-route="cart" href="#/cart">Cart <span id="cartCount" class="badge text-bg-warning ms-1 badge-count">0</span></a></li>
+            <li class="nav-item"><a class="nav-link" data-route="contact" href="#/contact">Contact</a></li>
+            <li class="nav-item"><a class="btn btn-sm btn-outline-light ms-lg-2" data-route="admin" href="#/admin">Admin</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <section id="hero" class="hero"></section>
+
+    <main class="container my-4">
+      <div id="toastHost" class="position-fixed top-0 end-0 p-3" style="z-index: 1080;"></div>
+      <div id="view"></div>
+    </main>
+
+    <footer class="border-top py-4 bg-light">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <div class="text-muted small">© <span id="year"></span> Hotel & Restaurant</div>
+        <div class="text-muted small">Runs offline (HTML/CSS/JS + LocalStorage)</div>
+      </div>
+    </footer>
+
+    <!-- Booking Modal -->
+    <div class="modal fade" id="bookingModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Book Room</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <form id="bookingForm" class="row g-3">
+              <input type="hidden" id="bookingRoomId" />
+              <div class="col-md-6">
+                <label class="form-label">Customer Name</label>
+                <input class="form-control" id="bName" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Phone Number</label>
+                <input class="form-control" id="bPhone" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Check-in Date</label>
+                <input class="form-control" type="date" id="bIn" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Check-out Date</label>
+                <input class="form-control" type="date" id="bOut" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Number of Guests</label>
+                <input class="form-control" type="number" min="1" value="1" id="bGuests" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Room Type</label>
+                <input class="form-control" id="bRoomType" disabled />
+              </div>
+              <div class="col-12">
+                <div id="bPreview" class="alert alert-secondary mb-0">Select dates to see total.</div>
+              </div>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" form="bookingForm" class="btn btn-warning">Confirm Booking</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill Modal -->
+    <div class="modal fade" id="billModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Bill</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="billBody"></div>
+          </div>
+          <div class="modal-footer no-print">
+            <button type="button" class="btn btn-outline-dark" onclick="window.print()">Print</button>
+            <button type="button" class="btn btn-dark" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // -------------------- Storage helpers --------------------
+      const KEYS = {
+        rooms: "hm_rooms_v1",
+        menu: "hm_menu_v1",
+        cart: "hm_cart_v1",
+        bookings: "hm_bookings_v1",
+        orders: "hm_orders_v1",
+        payee: "hm_payee_v1"
+      };
+
+      const defaults = {
+        rooms: [
+          {id: 1, type:"Single Room", price:1200, facilities:"WiFi, TV, Hot Water", image:"https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 2, type:"Double Room", price:1800, facilities:"WiFi, AC, TV, Hot Water", image:"https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 3, type:"Deluxe Room", price:2500, facilities:"WiFi, AC, TV, Mini Fridge", image:"https://images.unsplash.com/photo-1501117716987-c8e1ecb210f1?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 4, type:"AC Room", price:2200, facilities:"WiFi, AC, TV", image:"https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 5, type:"Family Room", price:3200, facilities:"WiFi, AC, TV, Extra Bed", image:"https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1200&q=80", active:true},
+        ],
+        menu: [
+          {id: 1, name:"Idly", price:40, image:"https://images.unsplash.com/photo-1626074353765-517a681e40d5?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 2, name:"Dosa", price:70, image:"https://images.unsplash.com/photo-1604908811799-6e2a92d927f1?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 3, name:"Poori", price:60, image:"https://images.unsplash.com/photo-1633945274309-2c16a6b1f96b?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 4, name:"Vadai", price:30, image:"https://images.unsplash.com/photo-1642686161972-c767f5c08f9e?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 5, name:"Tea", price:20, image:"https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 6, name:"Coffee", price:30, image:"https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80", active:true},
+          {id: 7, name:"Juice", price:50, image:"https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=1200&q=80", active:true},
+        ],
+        payee: { name: "Hotel & Restaurant", upi: "hotel@upi" }
+      };
+
+      function load(key, fallback){
+        try{
+          const v = localStorage.getItem(key);
+          return v ? JSON.parse(v) : fallback;
+        }catch{ return fallback; }
+      }
+      function save(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
+      function ensureSeed(){
+        // Some browsers block storage for certain file:// contexts; handle gracefully.
+        try{ localStorage.setItem("__hm_test","1"); localStorage.removeItem("__hm_test"); }
+        catch{
+          document.getElementById("view").innerHTML = `
+            <div class="alert alert-danger">
+              <div class="fw-semibold mb-1">Storage is blocked</div>
+              <div class="text-muted">
+                This offline demo needs LocalStorage for cart/admin data. Open this file in a normal browser profile,
+                or run a simple local server (VS Code “Live Server”) and reopen.
+              </div>
+            </div>`;
+          throw new Error("LocalStorage blocked");
+        }
+        if(!localStorage.getItem(KEYS.rooms)) save(KEYS.rooms, defaults.rooms);
+        if(!localStorage.getItem(KEYS.menu)) save(KEYS.menu, defaults.menu);
+        if(!localStorage.getItem(KEYS.cart)) save(KEYS.cart, {});
+        if(!localStorage.getItem(KEYS.bookings)) save(KEYS.bookings, []);
+        if(!localStorage.getItem(KEYS.orders)) save(KEYS.orders, []);
+        if(!localStorage.getItem(KEYS.payee)) save(KEYS.payee, defaults.payee);
+      }
+
+      // -------------------- Utilities --------------------
+      const money = n => `₹${Number(n||0).toLocaleString("en-IN")}`;
+      const nowISO = () => new Date().toISOString();
+      const idGen = () => Math.floor(Date.now() + Math.random()*1000);
+      function nights(inDate, outDate){
+        const a = new Date(inDate), b = new Date(outDate);
+        const diff = Math.floor((b - a) / (1000*60*60*24));
+        return Math.max(diff, 1);
+      }
+      function toast(msg, type="success"){
+        const host = document.getElementById("toastHost");
+        const el = document.createElement("div");
+        el.className = `toast align-items-center text-bg-${type} border-0`;
+        el.setAttribute("role","alert");
+        el.innerHTML = `
+          <div class="d-flex">
+            <div class="toast-body">${msg}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+          </div>`;
+        host.appendChild(el);
+        const t = new bootstrap.Toast(el, {delay: 2200});
+        t.show();
+        el.addEventListener("hidden.bs.toast", () => el.remove());
+      }
+
+      // -------------------- Cart --------------------
+      function cartGet(){ return load(KEYS.cart, {}); }
+      function cartSet(c){ save(KEYS.cart, c); renderCartCount(); }
+      function cartCount(){
+        const c = cartGet();
+        return Object.values(c).reduce((a,b)=>a+Number(b||0),0);
+      }
+      function renderCartCount(){ document.getElementById("cartCount").textContent = cartCount(); }
+      function cartLineItems(){
+        const c = cartGet();
+        const menu = load(KEYS.menu, []);
+        const byId = new Map(menu.map(m=>[m.id,m]));
+        const lines = [];
+        let total = 0;
+        for(const [idStr, qtyRaw] of Object.entries(c)){
+          const id = Number(idStr);
+          const item = byId.get(id);
+          if(!item || !item.active) continue;
+          const qty = Math.max(1, Math.min(99, Number(qtyRaw||1)));
+          const line = qty * Number(item.price||0);
+          total += line;
+          lines.push({ id, name:item.name, price:item.price, qty, line, image:item.image });
+        }
+        return { lines, total };
+      }
+
+      // -------------------- Views --------------------
+      const view = document.getElementById("view");
+      const hero = document.getElementById("hero");
+
+      function setActiveNav(route){
+        document.querySelectorAll("[data-route]").forEach(a=>{
+          const r = a.getAttribute("data-route");
+          a.classList.toggle("active", r === route);
+        });
+      }
+
+      function renderHeroHome(){
+        hero.innerHTML = `
+          <div class="container py-5">
+            <div class="row align-items-center g-4">
+              <div class="col-lg-6">
+                <p class="text-uppercase text-warning fw-semibold mb-2">Welcome</p>
+                <h1 class="display-5 fw-bold text-white mb-3">A modern stay. A delicious meal.</h1>
+                <p class="text-white-50 mb-4">Book rooms in seconds and order food with a smooth cart + billing flow.</p>
+                <div class="d-flex flex-wrap gap-2 no-print">
+                  <a class="btn btn-warning btn-lg" href="#/rooms">Book Room</a>
+                  <a class="btn btn-outline-light btn-lg" href="#/menu">Order Food</a>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="hero-card shadow-lg">
+                  <div class="row g-0">
+                    <div class="col-6"><div class="hero-img" style="background-image:url('https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=80')"></div></div>
+                    <div class="col-6"><div class="hero-img" style="background-image:url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80')"></div></div>
+                    <div class="col-12 p-3 bg-white">
+                      <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                          <div class="fw-semibold">Quick Actions</div>
+                          <div class="text-muted small">Rooms + Restaurant in one place</div>
+                        </div>
+                        <a class="btn btn-sm btn-dark no-print" href="#/admin">Admin</a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+      function clearHero(){ hero.innerHTML = ""; hero.classList.remove("hero"); }
+      function showHero(){ hero.classList.add("hero"); }
+
+      function renderHome(){
+        showHero();
+        renderHeroHome();
+        const rooms = load(KEYS.rooms, []).filter(r=>r.active).slice(0,3);
+        const menu = load(KEYS.menu, []).filter(m=>m.active).slice(0,4);
+        view.innerHTML = `
+          <div class="row g-4">
+            <div class="col-lg-7">
+              <div class="d-flex justify-content-between align-items-end mb-2">
+                <h2 class="h4 mb-0">Popular Rooms</h2>
+                <a class="small text-decoration-none" href="#/rooms">View all</a>
+              </div>
+              <div class="row g-3">
+                ${rooms.map(r=>`
+                  <div class="col-md-6">
+                    <div class="card card-hover h-100">
+                      <img class="card-img-top object-fit-cover" style="height:180px" src="${r.image}" alt="${r.type}">
+                      <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                          <h3 class="h6 mb-1">${r.type}</h3>
+                          <div class="fw-semibold">${money(r.price)}/night</div>
+                        </div>
+                        <div class="text-muted small mb-2">${r.facilities}</div>
+                        <button class="btn btn-sm btn-warning no-print" onclick="openBooking(${r.id})">Book Now</button>
+                      </div>
+                    </div>
+                  </div>`).join("")}
+              </div>
+            </div>
+            <div class="col-lg-5">
+              <div class="d-flex justify-content-between align-items-end mb-2">
+                <h2 class="h4 mb-0">Today’s Menu</h2>
+                <a class="small text-decoration-none" href="#/menu">View all</a>
+              </div>
+              <div class="vstack gap-2">
+                ${menu.map(m=>`
+                  <div class="card card-hover">
+                    <div class="card-body d-flex align-items-center gap-3">
+                      <img class="rounded object-fit-cover" src="${m.image}" style="width:72px;height:72px" alt="${m.name}">
+                      <div class="flex-grow-1">
+                        <div class="fw-semibold">${m.name}</div>
+                        <div class="text-muted small">${money(m.price)}</div>
+                      </div>
+                      <button class="btn btn-sm btn-dark no-print" onclick="addToCart(${m.id})">Add</button>
+                    </div>
+                  </div>`).join("")}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderRooms(){
+        clearHero();
+        const rooms = load(KEYS.rooms, []).filter(r=>r.active);
+        view.innerHTML = `
+          <div class="d-flex justify-content-between align-items-end mb-3">
+            <div>
+              <h1 class="h3 mb-1">Rooms</h1>
+              <div class="text-muted">Choose a room type and book instantly.</div>
+            </div>
+            <a class="btn btn-outline-dark no-print" href="#/admin?tab=rooms">Manage Rooms</a>
+          </div>
+          <div class="row g-3">
+            ${rooms.map(r=>`
+              <div class="col-md-6 col-lg-4">
+                <div class="card card-hover h-100">
+                  <img class="card-img-top object-fit-cover" style="height:210px" src="${r.image}" alt="${r.type}">
+                  <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <div>
+                        <h2 class="h5 mb-1">${r.type}</h2>
+                        <div class="text-muted small">${r.facilities}</div>
+                      </div>
+                      <div class="text-end">
+                        <div class="fw-bold">${money(r.price)}</div>
+                        <div class="text-muted small">per night</div>
+                      </div>
+                    </div>
+                    <hr />
+                    <button class="btn btn-warning w-100 no-print" onclick="openBooking(${r.id})">Book Now</button>
+                  </div>
+                </div>
+              </div>`).join("")}
+          </div>`;
+      }
+
+      function renderMenu(){
+        clearHero();
+        const menu = load(KEYS.menu, []).filter(m=>m.active);
+        view.innerHTML = `
+          <div class="d-flex justify-content-between align-items-end mb-3">
+            <div>
+              <h1 class="h3 mb-1">Restaurant Menu</h1>
+              <div class="text-muted">Add items to cart and generate your bill.</div>
+            </div>
+            <div class="d-flex gap-2 no-print">
+              <a class="btn btn-outline-dark" href="#/cart">Go to Cart</a>
+              <a class="btn btn-outline-dark" href="#/admin?tab=menu">Manage Menu</a>
+            </div>
+          </div>
+          <div class="row g-3">
+            ${menu.map(m=>`
+              <div class="col-6 col-md-4 col-lg-3">
+                <div class="card card-hover h-100">
+                  <img class="card-img-top object-fit-cover" style="height:170px" src="${m.image}" alt="${m.name}">
+                  <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div class="fw-semibold">${m.name}</div>
+                      <div class="fw-bold">${money(m.price)}</div>
+                    </div>
+                    <button class="btn btn-dark w-100 mt-3 no-print" onclick="addToCart(${m.id})">Add to Cart</button>
+                  </div>
+                </div>
+              </div>`).join("")}
+          </div>`;
+      }
+
+      function renderCart(){
+        clearHero();
+        const {lines, total} = cartLineItems();
+        if(lines.length === 0){
+          view.innerHTML = `
+            <div class="card">
+              <div class="card-body text-center py-5">
+                <div class="h5">Your cart is empty</div>
+                <div class="text-muted mb-3">Add some items from the restaurant menu.</div>
+                <a class="btn btn-warning no-print" href="#/menu">Browse Menu</a>
+              </div>
+            </div>`;
+          return;
+        }
+        view.innerHTML = `
+          <div class="d-flex justify-content-between align-items-end mb-3">
+            <div>
+              <h1 class="h3 mb-1">Cart</h1>
+              <div class="text-muted">Adjust quantities and proceed to billing.</div>
+            </div>
+            <div class="d-flex gap-2 no-print">
+              <button class="btn btn-outline-danger" onclick="clearCart()">Clear Cart</button>
+              <a class="btn btn-dark" href="#/billing">Checkout</a>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-lg-8">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th class="text-end">Price</th>
+                          <th class="text-center" style="width:160px;">Qty</th>
+                          <th class="text-end">Total</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${lines.map(it=>`
+                          <tr>
+                            <td>
+                              <div class="d-flex align-items-center gap-3">
+                                <img class="rounded object-fit-cover" src="${it.image}" style="width:56px;height:56px" alt="${it.name}">
+                                <div class="fw-semibold">${it.name}</div>
+                              </div>
+                            </td>
+                            <td class="text-end">${money(it.price)}</td>
+                            <td class="text-center">
+                              <div class="input-group input-group-sm">
+                                <button class="btn btn-outline-dark" onclick="cartDec(${it.id})" type="button">-</button>
+                                <input class="form-control text-center" value="${it.qty}" onchange="cartSetQty(${it.id}, this.value)" />
+                                <button class="btn btn-outline-dark" onclick="cartInc(${it.id})" type="button">+</button>
+                              </div>
+                            </td>
+                            <td class="text-end fw-semibold">${money(it.line)}</td>
+                            <td class="text-end">
+                              <button class="btn btn-sm btn-outline-danger no-print" onclick="removeFromCart(${it.id})" type="button">Remove</button>
+                            </td>
+                          </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between mb-2">
+                    <div class="text-muted">Subtotal</div>
+                    <div class="fw-semibold">${money(total)}</div>
+                  </div>
+                  <div class="d-flex justify-content-between mb-3">
+                    <div class="text-muted">Taxes</div>
+                    <div class="fw-semibold">${money(0)}</div>
+                  </div>
+                  <hr />
+                  <div class="d-flex justify-content-between">
+                    <div class="fw-semibold">Total</div>
+                    <div class="h5 mb-0">${money(total)}</div>
+                  </div>
+                  <a class="btn btn-dark w-100 mt-3 no-print" href="#/billing">Proceed to Billing</a>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderBilling(){
+        clearHero();
+        const {lines, total} = cartLineItems();
+        if(lines.length === 0){ location.hash = "#/menu"; return; }
+        view.innerHTML = `
+          <div class="d-flex justify-content-between align-items-end mb-3">
+            <div>
+              <h1 class="h3 mb-1">Billing</h1>
+              <div class="text-muted">Review items and create your bill.</div>
+            </div>
+            <a class="btn btn-outline-dark no-print" href="#/cart">Back to Cart</a>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-lg-8">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th class="text-end">Price</th>
+                          <th class="text-center">Qty</th>
+                          <th class="text-end">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${lines.map(it=>`
+                          <tr>
+                            <td class="fw-semibold">${it.name}</td>
+                            <td class="text-end">${money(it.price)}</td>
+                            <td class="text-center">${it.qty}</td>
+                            <td class="text-end fw-semibold">${money(it.line)}</td>
+                          </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="card-footer d-flex justify-content-between">
+                  <div class="text-muted">Total</div>
+                  <div class="h5 mb-0">${money(total)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">Customer (optional)</h2>
+                  <div class="mb-2">
+                    <label class="form-label">Name</label>
+                    <input class="form-control" id="oName" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Phone</label>
+                    <input class="form-control" id="oPhone" />
+                  </div>
+                  <button class="btn btn-dark w-100 no-print" onclick="createOrder()">Generate Bill</button>
+                  <div class="text-muted small mt-2">After generating, you’ll see QR payment + a printable bill.</div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderContact(){
+        clearHero();
+        view.innerHTML = `
+          <div class="row g-4">
+            <div class="col-lg-7">
+              <h1 class="h3">Contact</h1>
+              <p class="text-muted">Demo contact page (can be connected to email/WhatsApp later).</p>
+              <div class="card">
+                <div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6"><div class="text-muted small">Phone</div><div class="fw-semibold">+91 90000 00000</div></div>
+                    <div class="col-md-6"><div class="text-muted small">Email</div><div class="fw-semibold">info@hotel.example</div></div>
+                    <div class="col-md-6"><div class="text-muted small">Address</div><div class="fw-semibold">Main Road, Your City</div></div>
+                    <div class="col-md-6"><div class="text-muted small">Hours</div><div class="fw-semibold">24×7</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-5">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">Quick Links</h2>
+                  <div class="d-grid gap-2 no-print">
+                    <a class="btn btn-warning" href="#/rooms">Book Room</a>
+                    <a class="btn btn-dark" href="#/menu">Order Food</a>
+                    <a class="btn btn-outline-dark" href="#/admin">Admin Panel</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderBookShortcut(){
+        // Book Room page just shows rooms and opens modal
+        location.hash = "#/rooms";
+      }
+
+      // -------------------- Booking flow --------------------
+      const bookingModalEl = document.getElementById("bookingModal");
+      const bookingModal = new bootstrap.Modal(bookingModalEl);
+      function openBooking(roomId){
+        const rooms = load(KEYS.rooms, []);
+        const r = rooms.find(x=>x.id === roomId);
+        if(!r || !r.active){ toast("Room not available", "warning"); return; }
+        document.getElementById("bookingRoomId").value = String(r.id);
+        document.getElementById("bRoomType").value = r.type;
+        document.getElementById("bPreview").className = "alert alert-secondary mb-0";
+        document.getElementById("bPreview").textContent = "Select dates to see total.";
+        document.getElementById("bIn").value = "";
+        document.getElementById("bOut").value = "";
+        document.getElementById("bGuests").value = "1";
+        document.getElementById("bName").value = "";
+        document.getElementById("bPhone").value = "";
+        bookingModal.show();
+      }
+
+      function bookingPreview(){
+        const roomId = Number(document.getElementById("bookingRoomId").value);
+        const rooms = load(KEYS.rooms, []);
+        const r = rooms.find(x=>x.id === roomId);
+        const inD = document.getElementById("bIn").value;
+        const outD = document.getElementById("bOut").value;
+        if(!r || !inD || !outD) return;
+        if(new Date(outD) < new Date(inD)){
+          const p = document.getElementById("bPreview");
+          p.className = "alert alert-danger mb-0";
+          p.textContent = "Check-out date must be after check-in date.";
+          return;
+        }
+        const n = nights(inD, outD);
+        const total = n * Number(r.price||0);
+        const p = document.getElementById("bPreview");
+        p.className = "alert alert-success mb-0";
+        p.innerHTML = `Nights: <strong>${n}</strong> · Price: <strong>${money(r.price)}</strong>/night · Total: <strong>${money(total)}</strong>`;
+      }
+
+      document.getElementById("bIn").addEventListener("change", bookingPreview);
+      document.getElementById("bOut").addEventListener("change", bookingPreview);
+
+      document.getElementById("bookingForm").addEventListener("submit", (e)=>{
+        e.preventDefault();
+        const roomId = Number(document.getElementById("bookingRoomId").value);
+        const name = document.getElementById("bName").value.trim();
+        const phone = document.getElementById("bPhone").value.trim();
+        const inD = document.getElementById("bIn").value;
+        const outD = document.getElementById("bOut").value;
+        const guests = Math.max(1, Number(document.getElementById("bGuests").value||1));
+        const rooms = load(KEYS.rooms, []);
+        const r = rooms.find(x=>x.id === roomId);
+        if(!r){ toast("Room not found", "danger"); return; }
+        if(new Date(outD) < new Date(inD)){ toast("Invalid dates", "danger"); return; }
+        const n = nights(inD, outD);
+        const total = n * Number(r.price||0);
+        const booking = { id: idGen(), createdAt: nowISO(), roomId: r.id, roomType: r.type, price: r.price, facilities: r.facilities, name, phone, inD, outD, guests, nights:n, total };
+        const bookings = load(KEYS.bookings, []);
+        bookings.unshift(booking);
+        save(KEYS.bookings, bookings);
+        bookingModal.hide();
+        toast("Booking confirmed!", "success");
+        openBookingReceipt(booking.id);
+      });
+
+      function openBookingReceipt(bookingId){
+        const bookings = load(KEYS.bookings, []);
+        const b = bookings.find(x=>x.id === bookingId);
+        if(!b){ return; }
+        const payee = load(KEYS.payee, defaults.payee);
+        const payload = `upi://pay?pa=${encodeURIComponent(payee.upi)}&pn=${encodeURIComponent(payee.name)}&am=${encodeURIComponent(String(b.total))}&tn=${encodeURIComponent("RoomBooking#"+b.id)}`;
+        showBillModal({
+          title: `Booking Receipt #${b.id}`,
+          left: `
+            <div class="printable">
+              <div class="d-flex justify-content-between">
+                <div>
+                  <div class="fw-semibold">Customer</div>
+                  <div>${escapeHtml(b.name)}</div>
+                  <div class="text-muted small">${escapeHtml(b.phone)}</div>
+                </div>
+                <div class="text-end">
+                  <div class="fw-semibold">Room</div>
+                  <div>${escapeHtml(b.roomType)}</div>
+                  <div class="text-muted small">${money(b.price)}/night</div>
+                </div>
+              </div>
+              <hr />
+              <div class="row g-3">
+                <div class="col-md-3"><div class="text-muted small">Check-in</div><div class="fw-semibold">${b.inD}</div></div>
+                <div class="col-md-3"><div class="text-muted small">Check-out</div><div class="fw-semibold">${b.outD}</div></div>
+                <div class="col-md-3"><div class="text-muted small">Nights</div><div class="fw-semibold">${b.nights}</div></div>
+                <div class="col-md-3"><div class="text-muted small">Guests</div><div class="fw-semibold">${b.guests}</div></div>
+              </div>
+              <hr />
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold">Total</div>
+                <div class="h5 mb-0">${money(b.total)}</div>
+              </div>
+            </div>`,
+          right: { payload, amount: b.total, subtitle: "QR Code Payment" }
+        });
+      }
+
+      // -------------------- Food ordering flow --------------------
+      function addToCart(menuId){
+        const menu = load(KEYS.menu, []);
+        const item = menu.find(m=>m.id===menuId && m.active);
+        if(!item){ toast("Item not available", "warning"); return; }
+        const c = cartGet();
+        c[String(menuId)] = Number(c[String(menuId)]||0) + 1;
+        cartSet(c);
+        toast(`Added ${item.name} to cart`, "success");
+      }
+      function removeFromCart(id){
+        const c = cartGet();
+        delete c[String(id)];
+        cartSet(c);
+        renderCart();
+      }
+      function clearCart(){
+        cartSet({});
+        renderCart();
+        toast("Cart cleared", "success");
+      }
+      function cartSetQty(id, qty){
+        const q = Number(qty||0);
+        const c = cartGet();
+        if(q<=0) delete c[String(id)];
+        else c[String(id)] = Math.min(99, Math.max(1, Math.floor(q)));
+        cartSet(c);
+        renderCart();
+      }
+      function cartInc(id){ cartSetQty(id, (cartGet()[String(id)]||0) + 1); }
+      function cartDec(id){ cartSetQty(id, (cartGet()[String(id)]||0) - 1); }
+
+      function createOrder(){
+        const {lines, total} = cartLineItems();
+        if(lines.length===0){ toast("Cart is empty", "warning"); return; }
+        const name = document.getElementById("oName").value.trim() || null;
+        const phone = document.getElementById("oPhone").value.trim() || null;
+        const order = { id: idGen(), createdAt: nowISO(), name, phone, total, status:"UNPAID", items: lines.map(l=>({id:l.id,name:l.name,price:l.price,qty:l.qty})) };
+        const orders = load(KEYS.orders, []);
+        orders.unshift(order);
+        save(KEYS.orders, orders);
+        cartSet({});
+        toast("Bill generated", "success");
+        openOrderBill(order.id);
+        location.hash = "#/menu";
+      }
+
+      function openOrderBill(orderId){
+        const orders = load(KEYS.orders, []);
+        const o = orders.find(x=>x.id===orderId);
+        if(!o) return;
+        const payee = load(KEYS.payee, defaults.payee);
+        const payload = `upi://pay?pa=${encodeURIComponent(payee.upi)}&pn=${encodeURIComponent(payee.name)}&am=${encodeURIComponent(String(o.total))}&tn=${encodeURIComponent("FoodOrder#"+o.id)}`;
+        const rows = o.items.map(it=>`
+          <tr>
+            <td class="fw-semibold">${escapeHtml(it.name)}</td>
+            <td class="text-end">${money(it.price)}</td>
+            <td class="text-center">${it.qty}</td>
+            <td class="text-end fw-semibold">${money(it.qty * it.price)}</td>
+          </tr>`).join("");
+        showBillModal({
+          title: `Bill #${o.id}`,
+          left: `
+            <div class="printable">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="fw-semibold">Customer</div>
+                  <div>${escapeHtml(o.name || "—")}</div>
+                  <div class="text-muted small">${escapeHtml(o.phone || "")}</div>
+                </div>
+                <div class="text-end">
+                  <div class="fw-semibold">Status</div>
+                  <span class="badge text-bg-warning">${escapeHtml(o.status)}</span>
+                  <div class="text-muted small mt-1">${new Date(o.createdAt).toLocaleString()}</div>
+                </div>
+              </div>
+              <hr />
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead>
+                    <tr><th>Item</th><th class="text-end">Price</th><th class="text-center">Qty</th><th class="text-end">Total</th></tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+              <hr />
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold">Total</div>
+                <div class="h5 mb-0">${money(o.total)}</div>
+              </div>
+            </div>`,
+          right: { payload, amount: o.total, subtitle: "Pay Now (QR Code)" }
+        });
+      }
+
+      // -------------------- Bill modal renderer --------------------
+      const billModalEl = document.getElementById("billModal");
+      const billModal = new bootstrap.Modal(billModalEl);
+
+      function showBillModal({title, left, right}){
+        billModalEl.querySelector(".modal-title").textContent = title;
+        document.getElementById("billBody").innerHTML = `
+          <div class="row g-3">
+            <div class="col-lg-8">${left}</div>
+            <div class="col-lg-4">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="fw-semibold">${right.subtitle}</div>
+                  <div class="text-muted small mb-3">Scan to pay.</div>
+                  <div class="d-flex justify-content-center"><div id="qrBox" class="qr"></div></div>
+                  <div class="text-center mt-3"><span class="badge text-bg-dark">${money(right.amount)}</span></div>
+                  <div class="text-muted small mt-2"><code style="word-break:break-all;">${escapeHtml(right.payload)}</code></div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        const box = document.getElementById("qrBox");
+        box.innerHTML = "";
+        QRCode.toCanvas(right.payload, {width:220, margin:1}, (err, canvas)=>{
+          if(err){
+            box.textContent = "QR error";
+            return;
+          }
+          box.appendChild(canvas);
+        });
+        billModal.show();
+      }
+
+      function escapeHtml(s){
+        return String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      }
+
+      // -------------------- Admin --------------------
+      function renderAdmin(){
+        clearHero();
+        const q = new URLSearchParams((location.hash.split("?")[1]||""));
+        const tab = q.get("tab") || "dashboard";
+        const payee = load(KEYS.payee, defaults.payee);
+        view.innerHTML = `
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2 mb-3">
+            <div>
+              <div class="text-uppercase text-muted small">Admin Panel</div>
+              <h1 class="h4 mb-0">${tabTitle(tab)}</h1>
+            </div>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <a class="btn btn-outline-dark btn-sm" href="#/admin?tab=rooms">Rooms</a>
+              <a class="btn btn-outline-dark btn-sm" href="#/admin?tab=menu">Menu</a>
+              <a class="btn btn-outline-dark btn-sm" href="#/admin?tab=bookings">Bookings</a>
+              <a class="btn btn-outline-dark btn-sm" href="#/admin?tab=orders">Orders</a>
+              <a class="btn btn-dark btn-sm" href="#/admin?tab=reports">Reports</a>
+            </div>
+          </div>
+          <div id="adminBody"></div>`;
+        const body = document.getElementById("adminBody");
+        if(tab === "rooms") body.innerHTML = adminRooms();
+        else if(tab === "menu") body.innerHTML = adminMenu();
+        else if(tab === "bookings") body.innerHTML = adminBookings();
+        else if(tab === "orders") body.innerHTML = adminOrders();
+        else if(tab === "reports") body.innerHTML = adminReports();
+        else body.innerHTML = adminDashboard(payee);
+      }
+
+      function tabTitle(tab){
+        return ({dashboard:"Dashboard", rooms:"Room Management", menu:"Menu Management", bookings:"Bookings", orders:"Orders", reports:"Reports"}[tab] || "Admin");
+      }
+
+      function adminDashboard(payee){
+        return `
+          <div class="row g-3">
+            ${adminCard("Rooms","Manage room list, prices, images.","#/admin?tab=rooms")}
+            ${adminCard("Menu","Add food items and prices.","#/admin?tab=menu")}
+            ${adminCard("Bookings","View room bookings.","#/admin?tab=bookings")}
+            ${adminCard("Reports","Bookings + food sales + revenue.","#/admin?tab=reports")}
+          </div>
+          <div class="card mt-3">
+            <div class="card-body">
+              <div class="fw-semibold mb-2">QR Payment Settings</div>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="form-label">Payee Name</label>
+                  <input class="form-control" id="payeeName" value="${escapeHtml(payee.name)}" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">UPI ID</label>
+                  <input class="form-control" id="payeeUpi" value="${escapeHtml(payee.upi)}" />
+                </div>
+              </div>
+              <div class="d-flex gap-2 mt-3 no-print">
+                <button class="btn btn-dark" onclick="savePayee()">Save</button>
+                <button class="btn btn-outline-danger" onclick="resetAll()">Reset Demo Data</button>
+              </div>
+              <div class="text-muted small mt-2">Note: This static demo has no login (data is stored in your browser).</div>
+            </div>
+          </div>`;
+      }
+      function adminCard(title, desc, href){
+        return `
+          <div class="col-md-6 col-lg-3">
+            <div class="card card-hover">
+              <div class="card-body">
+                <div class="text-muted small">Manage</div>
+                <div class="h5">${title}</div>
+                <div class="text-muted small mb-2">${desc}</div>
+                <a class="btn btn-sm btn-dark no-print" href="${href}">Open</a>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function savePayee(){
+        const name = document.getElementById("payeeName").value.trim() || defaults.payee.name;
+        const upi = document.getElementById("payeeUpi").value.trim() || defaults.payee.upi;
+        save(KEYS.payee, {name, upi});
+        toast("Payment settings saved", "success");
+      }
+
+      function resetAll(){
+        if(!confirm("Reset demo data (rooms/menu/cart/bookings/orders)?")) return;
+        localStorage.removeItem(KEYS.rooms);
+        localStorage.removeItem(KEYS.menu);
+        localStorage.removeItem(KEYS.cart);
+        localStorage.removeItem(KEYS.bookings);
+        localStorage.removeItem(KEYS.orders);
+        localStorage.removeItem(KEYS.payee);
+        ensureSeed();
+        renderCartCount();
+        toast("Demo data reset", "success");
+        renderAdmin();
+      }
+
+      function adminRooms(){
+        const rooms = load(KEYS.rooms, []);
+        return `
+          <div class="row g-3">
+            <div class="col-lg-5">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">Add New Room</h2>
+                  <div class="mb-2"><label class="form-label">Room Type</label><input class="form-control" id="arType" /></div>
+                  <div class="mb-2"><label class="form-label">Price per night</label><input class="form-control" type="number" min="1" id="arPrice" /></div>
+                  <div class="mb-2"><label class="form-label">Facilities</label><input class="form-control" id="arFac" placeholder="WiFi, AC, TV, ..." /></div>
+                  <div class="mb-2"><label class="form-label">Image URL</label><input class="form-control" id="arImg" placeholder="https://..." /></div>
+                  <div class="mb-3"><label class="form-label">Active</label>
+                    <select class="form-select" id="arActive"><option value="true">Yes</option><option value="false">No</option></select>
+                  </div>
+                  <button class="btn btn-dark w-100 no-print" onclick="adminAddRoom()">Add Room</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-7">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">All Rooms</h2>
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead><tr><th>ID</th><th>Type</th><th class="text-end">Price</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                      <tbody>
+                        ${rooms.map(r=>`
+                          <tr>
+                            <td class="text-muted">#${r.id}</td>
+                            <td>
+                              <div class="fw-semibold">${escapeHtml(r.type)}</div>
+                              <div class="text-muted small">${escapeHtml(r.facilities)}</div>
+                            </td>
+                            <td class="text-end">${money(r.price)}</td>
+                            <td>${r.active ? `<span class="badge text-bg-success">Active</span>` : `<span class="badge text-bg-secondary">Hidden</span>`}</td>
+                            <td class="text-end">
+                              <button class="btn btn-sm btn-outline-dark no-print" onclick="adminEditRoom(${r.id})">Edit</button>
+                              <button class="btn btn-sm btn-outline-danger no-print" onclick="adminDeleteRoom(${r.id})">Delete</button>
+                            </td>
+                          </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function adminAddRoom(){
+        const type = document.getElementById("arType").value.trim();
+        const price = Number(document.getElementById("arPrice").value||0);
+        const facilities = document.getElementById("arFac").value.trim() || "WiFi, TV";
+        const image = document.getElementById("arImg").value.trim() || "https://via.placeholder.com/1200x700?text=Room";
+        const active = document.getElementById("arActive").value === "true";
+        if(!type || price<=0){ toast("Room type and valid price required", "danger"); return; }
+        const rooms = load(KEYS.rooms, []);
+        rooms.unshift({id: idGen(), type, price, facilities, image, active});
+        save(KEYS.rooms, rooms);
+        toast("Room added", "success");
+        renderAdmin();
+      }
+
+      function adminEditRoom(id){
+        const rooms = load(KEYS.rooms, []);
+        const r = rooms.find(x=>x.id===id);
+        if(!r) return;
+        const type = prompt("Room Type:", r.type);
+        if(type === null) return;
+        const price = Number(prompt("Price per night:", String(r.price))||r.price);
+        const facilities = prompt("Facilities:", r.facilities);
+        if(facilities === null) return;
+        const image = prompt("Image URL:", r.image);
+        if(image === null) return;
+        const active = confirm("Active? (OK=Yes, Cancel=No)");
+        r.type = type.trim() || r.type;
+        r.price = price>0 ? price : r.price;
+        r.facilities = facilities.trim() || r.facilities;
+        r.image = image.trim() || r.image;
+        r.active = active;
+        save(KEYS.rooms, rooms);
+        toast("Room updated", "success");
+        renderAdmin();
+      }
+
+      function adminDeleteRoom(id){
+        if(!confirm("Delete this room?")) return;
+        const rooms = load(KEYS.rooms, []).filter(r=>r.id!==id);
+        save(KEYS.rooms, rooms);
+        toast("Room deleted", "success");
+        renderAdmin();
+      }
+
+      function adminMenu(){
+        const menu = load(KEYS.menu, []);
+        return `
+          <div class="row g-3">
+            <div class="col-lg-5">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">Add Food Item</h2>
+                  <div class="mb-2"><label class="form-label">Item name</label><input class="form-control" id="amName" /></div>
+                  <div class="mb-2"><label class="form-label">Price</label><input class="form-control" type="number" min="1" id="amPrice" /></div>
+                  <div class="mb-2"><label class="form-label">Image URL</label><input class="form-control" id="amImg" placeholder="https://..." /></div>
+                  <div class="mb-3"><label class="form-label">Active</label>
+                    <select class="form-select" id="amActive"><option value="true">Yes</option><option value="false">No</option></select>
+                  </div>
+                  <button class="btn btn-dark w-100 no-print" onclick="adminAddMenu()">Add Item</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-7">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <h2 class="h6 mb-3">All Items</h2>
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead><tr><th>ID</th><th>Name</th><th class="text-end">Price</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                      <tbody>
+                        ${menu.map(m=>`
+                          <tr>
+                            <td class="text-muted">#${m.id}</td>
+                            <td class="fw-semibold">${escapeHtml(m.name)}</td>
+                            <td class="text-end">${money(m.price)}</td>
+                            <td>${m.active ? `<span class="badge text-bg-success">Active</span>` : `<span class="badge text-bg-secondary">Hidden</span>`}</td>
+                            <td class="text-end">
+                              <button class="btn btn-sm btn-outline-dark no-print" onclick="adminEditMenu(${m.id})">Edit</button>
+                              <button class="btn btn-sm btn-outline-danger no-print" onclick="adminDeleteMenu(${m.id})">Delete</button>
+                            </td>
+                          </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function adminAddMenu(){
+        const name = document.getElementById("amName").value.trim();
+        const price = Number(document.getElementById("amPrice").value||0);
+        const image = document.getElementById("amImg").value.trim() || "https://via.placeholder.com/1200x700?text=Food";
+        const active = document.getElementById("amActive").value === "true";
+        if(!name || price<=0){ toast("Name and valid price required", "danger"); return; }
+        const menu = load(KEYS.menu, []);
+        if(menu.some(m=>m.name.toLowerCase() === name.toLowerCase())){ toast("That item name already exists", "warning"); return; }
+        menu.unshift({id:idGen(), name, price, image, active});
+        save(KEYS.menu, menu);
+        toast("Menu item added", "success");
+        renderAdmin();
+      }
+      function adminEditMenu(id){
+        const menu = load(KEYS.menu, []);
+        const m = menu.find(x=>x.id===id);
+        if(!m) return;
+        const name = prompt("Item name:", m.name);
+        if(name === null) return;
+        const price = Number(prompt("Price:", String(m.price))||m.price);
+        const image = prompt("Image URL:", m.image);
+        if(image === null) return;
+        const active = confirm("Active? (OK=Yes, Cancel=No)");
+        m.name = name.trim() || m.name;
+        m.price = price>0 ? price : m.price;
+        m.image = image.trim() || m.image;
+        m.active = active;
+        save(KEYS.menu, menu);
+        toast("Menu item updated", "success");
+        renderAdmin();
+      }
+      function adminDeleteMenu(id){
+        if(!confirm("Delete this item?")) return;
+        const menu = load(KEYS.menu, []).filter(m=>m.id!==id);
+        save(KEYS.menu, menu);
+        toast("Menu item deleted", "success");
+        renderAdmin();
+      }
+
+      function adminBookings(){
+        const bookings = load(KEYS.bookings, []);
+        return `
+          <div class="card shadow-sm">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead><tr><th>ID</th><th>Customer</th><th>Room</th><th>Dates</th><th class="text-end">Total</th><th class="text-end">Created</th><th class="text-end no-print">Receipt</th></tr></thead>
+                  <tbody>
+                    ${bookings.length ? bookings.map(b=>`
+                      <tr>
+                        <td class="text-muted">#${b.id}</td>
+                        <td><div class="fw-semibold">${escapeHtml(b.name)}</div><div class="text-muted small">${escapeHtml(b.phone)}</div></td>
+                        <td class="fw-semibold">${escapeHtml(b.roomType)}</td>
+                        <td class="text-muted">${b.inD} → ${b.outD}<div class="small">Guests: ${b.guests}</div></td>
+                        <td class="text-end fw-semibold">${money(b.total)}</td>
+                        <td class="text-end text-muted small">${new Date(b.createdAt).toLocaleString()}</td>
+                        <td class="text-end no-print"><button class="btn btn-sm btn-outline-dark" onclick="openBookingReceipt(${b.id})">Open</button></td>
+                      </tr>`).join("") : `<tr><td colspan="7" class="text-muted">No bookings yet.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function adminOrders(){
+        const orders = load(KEYS.orders, []);
+        return `
+          <div class="card shadow-sm">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead><tr><th>ID</th><th>Customer</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Created</th><th class="text-end no-print">Bill</th></tr></thead>
+                  <tbody>
+                    ${orders.length ? orders.map(o=>`
+                      <tr>
+                        <td class="text-muted">#${o.id}</td>
+                        <td><div class="fw-semibold">${escapeHtml(o.name || "—")}</div><div class="text-muted small">${escapeHtml(o.phone || "")}</div></td>
+                        <td class="text-end fw-semibold">${money(o.total)}</td>
+                        <td><span class="badge text-bg-warning">${escapeHtml(o.status)}</span></td>
+                        <td class="text-end text-muted small">${new Date(o.createdAt).toLocaleString()}</td>
+                        <td class="text-end no-print"><button class="btn btn-sm btn-outline-dark" onclick="openOrderBill(${o.id})">Open</button></td>
+                      </tr>`).join("") : `<tr><td colspan="6" class="text-muted">No orders yet.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function adminReports(){
+        const bookings = load(KEYS.bookings, []);
+        const orders = load(KEYS.orders, []);
+        const totalRevenue = bookings.reduce((a,b)=>a+Number(b.total||0),0) + orders.reduce((a,b)=>a+Number(b.total||0),0);
+
+        const daily = new Map();
+        for(const b of bookings){
+          const d = new Date(b.createdAt).toISOString().slice(0,10);
+          const x = daily.get(d) || {count:0, rev:0};
+          x.count += 1; x.rev += Number(b.total||0);
+          daily.set(d, x);
+        }
+        const dailyRows = [...daily.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,14);
+
+        const monthly = new Map();
+        for(const b of bookings){
+          const d = new Date(b.createdAt);
+          const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+          const x = monthly.get(k) || {count:0, rev:0};
+          x.count += 1; x.rev += Number(b.total||0);
+          monthly.set(k, x);
+        }
+        const monthlyRows = [...monthly.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12);
+
+        const food = new Map();
+        for(const o of orders){
+          for(const it of (o.items||[])){
+            const x = food.get(it.name) || {qty:0, rev:0};
+            x.qty += Number(it.qty||0);
+            x.rev += Number(it.qty||0) * Number(it.price||0);
+            food.set(it.name, x);
+          }
+        }
+        const foodRows = [...food.entries()].sort((a,b)=>b[1].rev - a[1].rev);
+
+        return `
+          <div class="row g-3">
+            <div class="col-lg-4">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="text-muted small">Total Revenue</div>
+                  <div class="display-6 fw-bold">${money(totalRevenue)}</div>
+                  <div class="text-muted small">Rooms bookings + food orders</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-8">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="fw-semibold mb-2">Food Sales</div>
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead><tr><th>Item</th><th class="text-end">Qty Sold</th><th class="text-end">Revenue</th></tr></thead>
+                      <tbody>
+                        ${foodRows.length ? foodRows.map(([name,x])=>`
+                          <tr><td class="fw-semibold">${escapeHtml(name)}</td><td class="text-end">${x.qty}</td><td class="text-end fw-semibold">${money(x.rev)}</td></tr>
+                        `).join("") : `<tr><td colspan="3" class="text-muted">No sales yet.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="fw-semibold mb-2">Daily Bookings (last 14 days)</div>
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead><tr><th>Date</th><th class="text-end">Bookings</th><th class="text-end">Revenue</th></tr></thead>
+                      <tbody>
+                        ${dailyRows.length ? dailyRows.map(([d,x])=>`
+                          <tr><td class="fw-semibold">${d}</td><td class="text-end">${x.count}</td><td class="text-end fw-semibold">${money(x.rev)}</td></tr>
+                        `).join("") : `<tr><td colspan="3" class="text-muted">No bookings yet.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card shadow-sm">
+                <div class="card-body">
+                  <div class="fw-semibold mb-2">Monthly Bookings</div>
+                  <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                      <thead><tr><th>Month</th><th class="text-end">Bookings</th><th class="text-end">Revenue</th></tr></thead>
+                      <tbody>
+                        ${monthlyRows.length ? monthlyRows.map(([m,x])=>`
+                          <tr><td class="fw-semibold">${m}</td><td class="text-end">${x.count}</td><td class="text-end fw-semibold">${money(x.rev)}</td></tr>
+                        `).join("") : `<tr><td colspan="3" class="text-muted">No bookings yet.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      // -------------------- Router --------------------
+      function route(){
+        try{ ensureSeed(); } catch { return; }
+        renderCartCount();
+        document.getElementById("year").textContent = String(new Date().getFullYear());
+        const hash = location.hash || "#/home";
+        const path = hash.replace(/^#\//,"").split("?")[0];
+        setActiveNav(path);
+        if(path === "home") renderHome();
+        else if(path === "rooms") renderRooms();
+        else if(path === "menu") renderMenu();
+        else if(path === "cart") renderCart();
+        else if(path === "billing") renderBilling();
+        else if(path === "contact") renderContact();
+        else if(path === "admin") renderAdmin();
+        else if(path === "book") renderBookShortcut();
+        else { location.hash = "#/home"; }
+        window.scrollTo({top:0, behavior:"instant"});
+      }
+
+      window.addEventListener("hashchange", route);
+      ensureSeed();
+      route();
+    </script>
+  </body>
+</html>
+
